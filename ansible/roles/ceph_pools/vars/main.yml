@@ -1,0 +1,3 @@
+ceph_pools_pool_name: "cephpool"
+ceph_pools_pool_name_fs: "cephfs"
+ceph_pools_pg_num: 32

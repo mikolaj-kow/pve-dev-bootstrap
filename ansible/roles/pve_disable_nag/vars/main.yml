@@ -1,0 +1,6 @@
+---
+# Variables for pve_disable_nag role
+pve_disable_nag_script_path: /usr/local/bin/pve-remove-nag.sh
+pve_disable_nag_apt_config: /etc/apt/apt.conf.d/no-nag-script
+pve_disable_nag_web_js: /usr/share/javascript/proxmox-widget-toolkit/proxmoxlib.js
+pve_disable_nag_mobile_tpl: /usr/share/pve-yew-mobile-gui/index.html.tpl

@@ -1,0 +1,13 @@
+# SSH configuration for PVE cluster communication
+Ciphers aes128-ctr,aes192-ctr,aes256-ctr,aes128-gcm@openssh.com,aes256-gcm@openssh.com,chacha20-poly1305@openssh.com
+
+# BEGIN ANSIBLE MANAGED CLUSTER SSH CONFIG
+{% for node in cluster_nodes %}
+Host {{ node }}
+  HostName {{ hostvars[node]['ansible_host'] }}
+  User root
+  IdentityFile /root/.ssh/id_clusterkey
+  StrictHostKeyChecking no
+  UserKnownHostsFile /dev/null
+{% endfor %}
+# END ANSIBLE MANAGED CLUSTER SSH CONFIG

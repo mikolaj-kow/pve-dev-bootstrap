@@ -1,0 +1,31 @@
+- name: Check if Ceph pools exist
+  ansible.builtin.command: ceph osd pool ls
+  register: ceph_pools_existing_pools
+  failed_when: false
+  changed_when: false
+  run_once: true
+  delegate_to: "{{ groups['pve_nodes'][0] }}"
+
+- name: Create Ceph RBD pool
+  ansible.builtin.command:
+    cmd: pveceph pool create {{ ceph_pools_pool_name }} --pg_num {{ ceph_pools_pg_num }} --add_storages
+  when: ceph_pools_pool_name not in ceph_pools_existing_pools.stdout_lines
+  run_once: true
+  delegate_to: "{{ groups['pve_nodes'][0] }}"
+  changed_when: false
+
+- name: Check if CephFS filesystem exists
+  ansible.builtin.command: ceph fs ls
+  register: ceph_pools_existing_cephfs
+  failed_when: false
+  changed_when: false
+  run_once: true
+  delegate_to: "{{ groups['pve_nodes'][0] }}"
+
+- name: Create CephFS filesystem
+  ansible.builtin.command:
+    cmd: pveceph fs create --name {{ ceph_pools_pool_name_fs }} --pg_num {{ ceph_pools_pg_num }} --add-storage
+  when: ceph_pools_pool_name_fs not in ceph_pools_existing_cephfs.stdout
+  run_once: true
+  delegate_to: "{{ groups['pve_nodes'][0] }}"
+  changed_when: false

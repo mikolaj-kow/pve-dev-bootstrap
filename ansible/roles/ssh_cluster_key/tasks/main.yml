@@ -1,0 +1,53 @@
+---
+# SSH Cluster Key Management - Generate on localhost, distribute to all nodes
+
+- name: Generate cluster SSH key pair on localhost
+  ansible.builtin.shell: |
+    ssh-keygen -t ed25519 -f "{{ playbook_dir }}/id_clusterkey" -N "" -C "pve-cluster-key"
+  args:
+    creates: "{{ playbook_dir }}/id_clusterkey"
+  delegate_to: localhost
+  run_once: true
+  become: false
+
+- name: Ensure SSH directory exists on all nodes
+  ansible.builtin.file:
+    path: /root/.ssh
+    state: directory
+    mode: '0700'
+    owner: root
+    group: root
+
+- name: Copy cluster private key to all nodes
+  ansible.builtin.copy:
+    src: "{{ playbook_dir }}/id_clusterkey"
+    dest: /root/.ssh/id_clusterkey
+    mode: '0600'
+    owner: root
+    group: root
+
+- name: Add cluster public key to authorized_keys
+  ansible.builtin.lineinfile:
+    path: /root/.ssh/authorized_keys
+    state: present
+    create: true
+    mode: '0600'
+    owner: root
+    group: root
+    line: "{{ lookup('file', playbook_dir + '/id_clusterkey.pub') }}"
+    regexp: '^ssh-ed25519.*pve-cluster-key$'
+  # Alternative approach using ansible.posix.authorized_key (causes deprecation warning):
+  # - name: Add cluster public key to authorized_keys
+  #   ansible.posix.authorized_key:
+  #     user: root
+  #     state: present
+  #     key: "{{ lookup('file', playbook_dir + '/id_clusterkey.pub') }}"
+
+- name: Configure SSH for cluster key usage
+  ansible.builtin.template:
+    src: ssh_config.j2
+    dest: /root/.ssh/config
+    mode: '0600'
+    owner: root
+  vars:
+    cluster_nodes: "{{ groups['pve_nodes'] }}"

@@ -1,0 +1,120 @@
+---
+# PVE Cluster setup tasks
+# SSH key management is now handled by ssh-cluster-key role
+
+- name: Update /etc/hosts with all PVE nodes
+  ansible.builtin.blockinfile:
+    path: /etc/hosts
+    block: |
+      # PVE Cluster Nodes
+      {% for node in groups['pve_nodes'] %}
+      {{ hostvars[node]['ansible_host'] }} {{ node }} {{ node }}.{{ domain_name }}
+      {% endfor %}
+    marker: "# {mark} ANSIBLE MANAGED PVE CLUSTER BLOCK"
+    create: false
+
+- name: Check if PVE cluster is already formed
+  ansible.builtin.command: pvecm status
+  register: pve_cluster_status
+  failed_when: false
+  changed_when: false
+
+- name: Extract current node count from cluster status
+  ansible.builtin.shell:
+    cmd: set -o pipefail && pvecm status | grep "Nodes:" | awk '{print $2}'
+  register: pve_cluster_cluster_nodes_count_raw
+  failed_when: false
+  changed_when: false
+  args:
+    executable: /bin/bash
+
+- name: Set cluster status facts
+  ansible.builtin.set_fact:
+    pve_cluster_cluster_exists: "{{ pve_cluster_status.rc == 0 and ('Quorate:' in pve_cluster_status.stdout and 'Yes' in pve_cluster_status.stdout) }}"
+    pve_cluster_cluster_nodes_count: "{{ pve_cluster_cluster_nodes_count_raw.stdout | default('0') | int }}"
+
+- name: Display current cluster status
+  ansible.builtin.debug:
+    msg: |
+      Cluster Status:
+      - Already exists: {{ pve_cluster_cluster_exists }}
+      - Current nodes: {{ pve_cluster_cluster_nodes_count }} (type: {{ pve_cluster_cluster_nodes_count | type_debug }})
+      - Expected nodes: {{ groups['pve_nodes'] | length }} (type: {{ (groups['pve_nodes'] | length) | type_debug }})
+      - Return code: {{ pve_cluster_status.rc }}
+      - Contains 'Quorate:': {{ 'Quorate:' in pve_cluster_status.stdout }}
+      - Contains 'Yes': {{ 'Yes' in pve_cluster_status.stdout }}
+
+- name: Create PVE cluster (first node only) - if not exists
+  ansible.builtin.shell: |
+    pvecm create {{ cluster_name }} \
+      --link0 {{ network_base }}.33.{{ last_octet_start }},priority=100 \
+      --link1 {{ network_base }}.34.{{ last_octet_start }},priority=90
+  args:
+    creates: /etc/pve/corosync.conf
+  when:
+    - inventory_hostname == groups['pve_nodes'][0]
+    - not pve_cluster_cluster_exists
+
+- name: Wait for cluster to stabilize after creation
+  ansible.builtin.pause:
+    seconds: 5
+  when:
+    - inventory_hostname == groups['pve_nodes'][0]
+    - not pve_cluster_cluster_exists
+
+- name: Add nodes to cluster (subsequent nodes only) - if not already joined
+  ansible.builtin.shell:
+    cmd: |
+      pvecm add {{ groups['pve_nodes'][0] }} --use_ssh \
+        --link0 {{ network_base }}.33.{{ last_octet_start + node_id - 1 }},priority=100 \
+        --link1 {{ network_base }}.34.{{ last_octet_start + node_id - 1 }},priority=90
+  environment:
+    SSH_IDENTITIES_ONLY: "yes"
+    SSH_IDENTITY: "/root/.ssh/id_clusterkey"
+  when:
+    - inventory_hostname != groups['pve_nodes'][0]
+    - not pve_cluster_cluster_exists or (pve_cluster_cluster_nodes_count < (groups['pve_nodes'] | length))
+  changed_when: false
+
+- name: Wait for cluster to stabilize after creation
+  ansible.builtin.pause:
+    seconds: 3
+  when:
+    - inventory_hostname != groups['pve_nodes'][0]
+    - not pve_cluster_cluster_exists or (pve_cluster_cluster_nodes_count < (groups['pve_nodes'] | length))
+
+- name: Verify cluster status after operations
+  ansible.builtin.command: pvecm status
+  register: pve_cluster_final_cluster_status
+  failed_when: false
+  changed_when: false
+  when: not pve_cluster_cluster_exists or (pve_cluster_cluster_nodes_count < (groups['pve_nodes'] | length))
+
+- name: Display final cluster status
+  ansible.builtin.debug:
+    msg: |
+      Final Cluster Status:
+      {{ pve_cluster_final_cluster_status.stdout }}
+  when: not pve_cluster_cluster_exists or (pve_cluster_cluster_nodes_count < (groups['pve_nodes'] | length))
+
+- name: Create PVE datacenter configuration (first node only)
+  ansible.builtin.copy:
+    dest: /etc/pve/datacenter.cfg
+    content: |
+      keyboard: en
+      migration: insecure:network=172.16.35.0/24
+    owner: root
+    group: www-data
+    mode: '0640'
+    backup: yes
+  when: inventory_hostname == groups['pve_nodes'][0]
+
+# - name: Enable and start services (all nodes)
+#   ansible.builtin.systemd:
+#     name: "{{ item }}"
+#     state: started
+#     enabled: true
+#   loop:
+#     - pveproxy
+#     - pvedaemon
+#     - pvestatd

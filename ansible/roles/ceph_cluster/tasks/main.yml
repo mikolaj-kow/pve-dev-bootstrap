@@ -1,0 +1,99 @@
+---
+# Ceph cluster configuration tasks using native Proxmox commands
+- name: Install required packages
+  ansible.builtin.apt:
+    pkg:
+      - ceph-common
+      - ceph-base
+      - ceph-mgr
+      - ceph-mon
+      - ceph-osd
+    state: present
+
+- name: Check if Ceph cluster is initialized
+  ansible.builtin.stat:
+    path: /etc/pve/ceph.conf
+  register: ceph_cluster_ceph_conf
+
+- name: Initialize Ceph cluster on first node if not initialized
+  ansible.builtin.shell: |
+    pveceph init --network {{ ceph_cluster_public_network }} --cluster-network {{ ceph_cluster_cluster_network }}
+  when: not ceph_cluster_ceph_conf.stat.exists
+  run_once: true
+  delegate_to: "{{ groups['pve_nodes'][0] }}"
+  changed_when: false
+
+- name: Wait for cluster to stabilize after creation
+  ansible.builtin.pause:
+    seconds: 3
+  when: not ceph_cluster_ceph_conf.stat.exists
+
+- name: Get monitor service status
+  ansible.builtin.systemd:
+    name: "ceph-mon@{{ inventory_hostname }}"
+  register: ceph_cluster_mon_service_status
+
+- name: Create Ceph monitor on each node if not active
+  ansible.builtin.shell: |
+    pveceph mon create
+  when: ceph_cluster_mon_service_status.status.ActiveState != "active"
+  register: ceph_cluster_mon_create_result
+  changed_when: false
+
+- name: Wait for monitor to stabilize after creation
+  ansible.builtin.pause:
+    seconds: 3
+  when: not ceph_cluster_ceph_conf.stat.exists
+
+- name: Get manager service status
+  ansible.builtin.systemd:
+    name: "ceph-mgr@{{ inventory_hostname }}"
+  register: ceph_cluster_mgr_service_status
+
+- name: Create Ceph manager on each node if not active
+  ansible.builtin.shell: |
+    pveceph mgr create
+  when: ceph_cluster_mgr_service_status.status.ActiveState != "active"
+  register: ceph_cluster_mgr_create_result
+  changed_when: false
+
+- name: Get metadata server service status
+  ansible.builtin.systemd:
+    name: "ceph-mds@{{ inventory_hostname }}"
+  register: ceph_cluster_mds_service_status
+
+- name: Create Ceph metadata server on each node if not active
+  ansible.builtin.shell: |
+    pveceph mds create
+  when: ceph_cluster_mds_service_status.status.ActiveState != "active"
+  register: ceph_cluster_mds_create_result
+  changed_when: false
+
+- name: List OSD directories
+  ansible.builtin.shell:
+    cmd: set -o pipefail && ls /var/lib/ceph/osd/ | grep "ceph-"
+  register: ceph_cluster_osd_directories
+  failed_when: false
+  changed_when: false
+  args:
+    executable: /bin/bash
+
+- name: Check if any OSD service is active
+  ansible.builtin.systemd:
+    name: "ceph-osd@{{ item | regex_replace('ceph-', '') }}"
+  register: ceph_cluster_osd_service_status
+  loop: "{{ ceph_cluster_osd_directories.stdout_lines }}"
+  when: ceph_cluster_osd_directories.stdout_lines | length > 0
+  failed_when: false
+
+- name: Set OSD active fact
+  ansible.builtin.set_fact:
+    ceph_cluster_osd_active: "{{ ceph_cluster_osd_service_status.results | selectattr('status.ActiveState', 'equalto', 'active') | list | length > 0 }}"
+  when: ceph_cluster_osd_directories.stdout_lines | length > 0
+
+- name: Create Ceph OSD on each node if no OSDs are active
+  ansible.builtin.shell: |
+    pveceph osd create {{ ceph_cluster_osd_device }}
+  when: ceph_cluster_osd_directories.stdout_lines | length == 0 or not ceph_cluster_osd_active | default(true)
+  register: ceph_cluster_osd_create_result
+  changed_when: false

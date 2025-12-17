@@ -1,0 +1,4 @@
+---
+# Handlers for networking role
+- name: Reload networking
+  ansible.builtin.command: ifreload -a

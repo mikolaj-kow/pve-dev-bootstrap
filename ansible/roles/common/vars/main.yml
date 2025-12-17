@@ -1,0 +1,8 @@
+common_packages:
+  - vim
+  - curl
+  - wget
+  - git
+  - jq
+  - sudo
+  - qemu-guest-agent

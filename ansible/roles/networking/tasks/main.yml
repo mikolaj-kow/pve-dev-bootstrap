@@ -1,0 +1,31 @@
+---
+# Network configuration tasks
+- name: Configure network interfaces
+  ansible.builtin.blockinfile:
+    path: /etc/network/interfaces
+    block: |
+      {% for vlan in network_vlans %}
+      auto vlan{{ vlan.vlan_id }}
+      iface vlan{{ vlan.vlan_id }} inet static
+          address {{ network_base }}.{{ vlan.vlan_id }}.{{ last_octet_start + node_index }}/24
+          vlan-raw-device {{ vlan.interface }}
+      # VLAN interface for {{ vlan.purpose }}
+
+      {% endfor %}
+      {% for bridge in network_bridges %}
+      auto {{ bridge.name }}
+      iface {{ bridge.name }} inet manual
+          bridge_ports {{ bridge.interface }}
+          bridge_stp off
+          bridge_fd 0
+          bridge_maxwait 0
+      {% if bridge.vlan_aware %}
+          bridge-vlan-aware yes
+      {% endif %}
+      # Bridge for {{ bridge.purpose }}
+
+      {% endfor %}
+    marker: "# {mark} ANSIBLE MANAGED NETWORK CONFIGURATION"
+  vars:
+    node_index: "{{ node_id - 1 }}"
+  notify: Reload networking

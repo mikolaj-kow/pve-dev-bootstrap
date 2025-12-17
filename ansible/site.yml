@@ -1,0 +1,52 @@
+---
+# Main playbook for PVE cluster configuration
+- name: Configure PVE Cluster Infrastructure
+  hosts: pve_nodes
+  become: true
+  gather_facts: true
+  roles:
+    - repositories
+    - common
+    - networking
+    - pve_disable_nag
+
+- name: Setup SSH Cluster Keys
+  hosts: pve_nodes
+  become: true
+  tags:
+    - ssh-cluster-key
+  roles:
+    - ssh_cluster_key
+
+- name: Setup PVE Cluster
+  hosts: pve_nodes
+  become: true
+  serial: 1
+  tags:
+    - pve-cluster
+  roles:
+    - pve_cluster
+
+- name: Setup PVE Tokens
+  hosts: pve_nodes[0]
+  roles:
+    - pve_tokens
+  tags:
+    - pve-tokens
+
+- name: Configure Ceph Cluster Infrastructure
+  hosts: ceph_nodes
+  become: true
+  serial: 1
+  tags:
+    - ceph-cluster
+  roles:
+    - ceph_cluster
+
+- name: Create Ceph Storage Pools
+  hosts: ceph_nodes[0]
+  become: true
+  tags:
+    - ceph-pools
+  roles:
+    - ceph_pools

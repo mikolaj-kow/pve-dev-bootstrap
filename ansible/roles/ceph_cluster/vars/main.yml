@@ -1,0 +1,5 @@
+---
+# Ceph cluster variables
+ceph_cluster_public_network: "172.16.32.0/24"
+ceph_cluster_cluster_network: "172.16.31.0/24"
+ceph_cluster_osd_device: "/dev/vdb"

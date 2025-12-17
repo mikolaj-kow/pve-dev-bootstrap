@@ -1,0 +1,29 @@
+---
+- name: Create /usr/local/bin directory
+  ansible.builtin.file:
+    path: /usr/local/bin
+    state: directory
+    mode: '0755'
+
+- name: Create pve-remove-nag.sh script
+  ansible.builtin.template:
+    src: pve-remove-nag.sh.j2
+    dest: /usr/local/bin/pve-remove-nag.sh
+    mode: '0755'
+    owner: root
+    group: root
+
+- name: Create apt post-invoke configuration
+  ansible.builtin.copy:
+    content: |
+      DPkg::Post-Invoke { "/usr/local/bin/pve-remove-nag.sh"; };
+    dest: /etc/apt/apt.conf.d/no-nag-script
+    mode: '0644'
+    owner: root
+    group: root
+
+- name: Run nag removal script immediately
+  ansible.builtin.command: /usr/local/bin/pve-remove-nag.sh
+  register: pve_disable_nag_removal_result
+  changed_when: "'Patching' in pve_disable_nag_removal_result.stdout"
+  failed_when: false

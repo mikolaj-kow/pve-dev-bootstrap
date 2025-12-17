@@ -1,0 +1,9 @@
+network_vlans:
+  - { vlan_id: 31, purpose: "ceph-private", interface: "cephprv" }
+  - { vlan_id: 32, purpose: "ceph-public", interface: "cephpub" }
+  - { vlan_id: 33, purpose: "corosync", interface: "csync" }
+  - { vlan_id: 34, purpose: "corosync-backup", interface: "csyncsec" }
+  - { vlan_id: 35, purpose: "migration", interface: "migr" }
+
+network_bridges:
+  - { name: "sdn", interface: "vm", purpose: "sdn", vlan_aware: true }

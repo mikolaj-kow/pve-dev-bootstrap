@@ -1,0 +1,64 @@
+---
+# Repository configuration tasks
+
+- name: Override PVE cache proxy server
+  ansible.builtin.copy:
+    dest: /etc/apt/apt.conf.d/76pveproxy
+    content: |
+      Acquire::http::Proxy "{{ pve_proxy }}";
+    mode: '0644'
+    owner: root
+    group: root
+  become: true
+  when: pve_proxy is defined and pve_proxy | length > 0
+
+- name: Remove file pve-enterprise
+  ansible.builtin.file:
+    path: /etc/apt/sources.list.d/pve-enterprise.sources
+    state: absent
+
+- name: Add debian repo
+  ansible.builtin.deb822_repository:
+    name: debian
+    types: deb
+    uris: http://deb.debian.org/debian
+    suites:
+      - '{{ repositories_debian_version }}'
+      - '{{ repositories_debian_version }}-updates'
+    components:
+      - main
+      - contrib
+      - non-free-firmware
+    signed_by: /usr/share/keyrings/debian-archive-keyring.gpg
+
+- name: Add debian security repo
+  ansible.builtin.deb822_repository:
+    name: debian-security
+    types: deb
+    uris: http://security.debian.org/debian-security/
+    suites: '{{ repositories_debian_version }}-security'
+    components:
+      - main
+      - contrib
+      - non-free-firmware
+    signed_by: /usr/share/keyrings/debian-archive-keyring.gpg
+
+- name: Add PVE repo
+  ansible.builtin.deb822_repository:
+    name: pve
+    types: deb
+    uris: 'http://download.proxmox.com/debian/pve'
+    suites: '{{ repositories_debian_version }}'
+    components:
+      - pve-no-subscription
+    signed_by: /usr/share/keyrings/proxmox-archive-keyring.gpg
+
+- name: Add CEPH repo
+  ansible.builtin.deb822_repository:
+    name: ceph
+    types: deb
+    uris: 'http://download.proxmox.com/debian/ceph-{{ repositories_ceph_version }}'
+    suites: '{{ repositories_debian_version }}'
+    components:
+      - no-subscription
+    signed_by: /usr/share/keyrings/proxmox-archive-keyring.gpg
