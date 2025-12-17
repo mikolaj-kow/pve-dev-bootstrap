@@ -1,37 +1,66 @@
-# Local .terraform directories
-.terraform/
+# OpenTofu
+tofu/.terraform/
+tofu/.terraform.lock.hcl
+tofu/*.tfplan
+tofu/tfplan
+tofu/*.tfstate
+tofu/*.tfstate.backup
+tofu/terraform.tfvars
+tofu/.terraform.tfstate.lock.info
 
-# .tfstate files
-*.tfstate
-*.tfstate.*
+# Ansible
+ansible/*.retry
+ansible/inventory.yml
+ansible/id_clusterkey
+ansible/id_clusterkey.pub
+ansible/group_vars
+ansible/host_vars
 
-# Crash log files
-crash.log
-crash.*.log
+# Logs
+*.log
+setup.log
 
-# Exclude all .tfvars files, which are likely to contain sensitive data, such as
-# password, private keys, and other secrets. These should not be part of version 
-# control as they are data points which are potentially sensitive and subject 
-# to change depending on the environment.
-*.tfvars
-*.tfvars.json
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+.venv/
 
-# Ignore override files as they are usually used to override resources locally and so
-# are not checked in
-override.tf
-override.tf.json
-*_override.tf
-*_override.tf.json
+# SSH keys
+*.pem
+*.key
+id_rsa*
+id_ed25519*
+pve_dev_key
 
-# Ignore transient lock info files created by terraform apply
-.terraform.tfstate.lock.info
+# Environment files
+.env
+scripts/.env
 
-# Include override files you do wish to add to version control using negated pattern
-# !example_override.tf
+# OpenBau
+.vault-token
 
-# Include tfplan files to ignore the plan output of command: terraform plan -out=tfplan
-# example: *tfplan*
+# Temporary files
+*.tmp
+*.temp
+.DS_Store
+Thumbs.db
 
-# Ignore CLI configuration files
-.terraformrc
-terraform.rc
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# OS
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db

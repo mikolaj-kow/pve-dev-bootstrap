@@ -1,0 +1,20 @@
+# Proxmox Provider Configuration (bpg/proxmox)
+proxmox_api_url = "https://your-proxmox-host:8006/api2/json"
+proxmox_username = "root@pam"
+proxmox_password = "your-password"
+proxmox_tls_insecure = true
+proxmox_target_node  = "pve"
+
+# VM Configuration
+node_count = 3
+node_memory = 4096
+node_storage_size = 16
+ceph_storage_size = 8
+cpu_cores = 2
+enable_iothreads = true
+qemu_agent_timeout = "15m"
+
+# SDN config
+sdn_bridge_name = "vmbr0"
+sdn_zone_id = "devzone"
+sdn_mtu = 1500
